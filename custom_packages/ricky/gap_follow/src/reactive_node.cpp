@@ -27,11 +27,17 @@
 //            another for the rest), driven thread_horizon m. Between them
 //            they draw slight diagonals, small jogs and S-bends, which a
 //            single turn cannot.
-//   Rule:    any ghost that touches something (body + thread_margin) is out.
+//   Rule:    any ghost that touches something (body + thread_margin, more
+//            when moving faster) is out.
 //   Score:   stay farthest from everything (aim for the middle of the gap)
 //            + get somewhere - end up off the advisor's direction
-//            - change the plan - try the side that just failed again.
-//   Speed:   thread_speed, so the car follows the plan to within a few cm.
+//            - change the plan - try the side that just failed again
+//            - head into a dead end (each ghost also checks thread_lookahead m
+//              straight on past its end, so a pocket as deep as the ghost's
+//              own drive no longer looks open).
+//   Speed:   thread_speed where the chosen path is tight (the car then follows
+//            the plan to within a few cm), up to thread_speed_max where it has
+//            room, e.g. to overtake.
 //
 // THE WALL ADVISOR (same math as Lab 3) suggests a preferred heading:
 //   - wall beside us        -> the heading that holds wall_distance
@@ -69,6 +75,7 @@
 #include <functional>
 #include <limits>
 #include <memory>
+#include <cstdio>
 #include <string>
 #include <vector>
 
@@ -154,8 +161,12 @@ struct Params
   double thread_enter_free = 1.5;       // enter when the best cruise path is blocked within this (m) ...
   double thread_enter_clearance = 0.08; // ... or squeezes closer than this to something (m)
   double thread_exit_clearance = 0.15;  // leave once paths are fully open with this much room (m)
-  double thread_speed = 0.5;            // m/s
-  double thread_margin = 0.02;          // contact margin on each side in THREAD mode (m)
+  double thread_speed = 0.5;            // m/s in the tightest spots ...
+  double thread_speed_max = 1.5;        // ... up to this (m/s) when the chosen path has room
+  double thread_slow_clearance = 0.04;  // path this close to something (m): thread_speed ...
+  double thread_fast_clearance = 0.15;  // ... this much room or more: thread_speed_max
+  double thread_margin = 0.02;          // contact margin on each side in THREAD mode (m) ...
+  double thread_margin_per_speed = 0.02;  // ... plus this much per m/s above thread_speed (faster = less exact)
   double thread_horizon = 1.8;          // how far each THREAD ghost drives (m)
   double thread_split = 0.4;            // THREAD ghosts change steering after this far (m)
   double thread_step = 0.05;            // m between THREAD ghost snapshots
@@ -165,6 +176,8 @@ struct Params
   double thread_align_weight = 0.5;     // cost per rad of ending up off the advisor's direction
   double thread_commit_weight = 0.5;    // reluctance to change the plan
   double thread_failed_weight = 1.0;    // cost of trying again on the side that just failed
+  double thread_lookahead = 2.0;        // also check this far straight on past each ghost's end (m) ...
+  double thread_deadend_weight = 2.0;   // ... and charge up to this much when that is blocked (dead ends)
 
   // ---- Switches / counts (not in the table below) ---------------------------------
   bool use_thread = true;
@@ -241,7 +254,11 @@ inline const std::vector<ParamRef> & doubleParams()
     {"thread_enter_clearance", &Params::thread_enter_clearance},
     {"thread_exit_clearance", &Params::thread_exit_clearance},
     {"thread_speed", &Params::thread_speed},
+    {"thread_speed_max", &Params::thread_speed_max},
+    {"thread_slow_clearance", &Params::thread_slow_clearance},
+    {"thread_fast_clearance", &Params::thread_fast_clearance},
     {"thread_margin", &Params::thread_margin},
+    {"thread_margin_per_speed", &Params::thread_margin_per_speed},
     {"thread_horizon", &Params::thread_horizon},
     {"thread_split", &Params::thread_split},
     {"thread_step", &Params::thread_step},
@@ -251,6 +268,8 @@ inline const std::vector<ParamRef> & doubleParams()
     {"thread_align_weight", &Params::thread_align_weight},
     {"thread_commit_weight", &Params::thread_commit_weight},
     {"thread_failed_weight", &Params::thread_failed_weight},
+    {"thread_lookahead", &Params::thread_lookahead},
+    {"thread_deadend_weight", &Params::thread_deadend_weight},
   };
   return table;
 }
@@ -313,6 +332,7 @@ struct Thread
   double free = 0.0;        // how far it gets before contact (m)
   double clearance = 0.0;   // closest it comes to anything on the way (m)
   double end_x = 0.0, end_y = 0.0, end_heading = 0.0;  // where it ends up
+  double beyond = 0.0;      // how far it could carry on straight from there (m)
 };
 
 class Planner
@@ -507,10 +527,17 @@ public:
       std::sqrt(v_turn2 + 2.0 * p.brake_decel * std::max(0.0, free_now - p.turn_room));
     double speed = std::max(std::min({p.max_speed, v_brake, v_corner, v_ahead}), p.min_speed);
     if (thread_) {
-      // Slow and precise: at thread_speed the car follows a plan to within a
-      // few cm. Still never faster than it could stop in.
+      // As fast as the room allows: thread_speed when the chosen path passes
+      // within thread_slow_clearance of something (there the car must follow
+      // the plan to within a few cm), rising to thread_speed_max once it has
+      // thread_fast_clearance of room (e.g. overtaking with space to spare).
+      // Never faster than it could stop in, or than the turn allows.
+      const double span = std::max(1e-3, p.thread_fast_clearance - p.thread_slow_clearance);
+      const double room = std::clamp((pick.clearance - p.thread_slow_clearance) / span, 0.0, 1.0);
+      const double fast = std::max(p.thread_speed, p.thread_speed_max);
+      const double v_room = p.thread_speed + room * (fast - p.thread_speed);
       const double crawl = std::min(p.thread_speed, p.min_speed);
-      speed = std::max(std::min({p.thread_speed, p.max_speed, v_brake}), crawl);
+      speed = std::max(std::min({v_room, p.max_speed, v_brake, v_corner}), crawl);
     }
 
     // ---- 6. No way forward: stop, then back up ---------------------------------------------------------
@@ -774,7 +801,8 @@ private:
     }
     // Only dots a THREAD ghost could reach matter: keep those (much faster).
     near_.clear();
-    const double reach = p.thread_horizon + frontLength() + p.car_half_width + p.thread_clear_cap + 0.2;
+    const double reach = p.thread_horizon + std::max(0.0, p.thread_lookahead) + frontLength() +
+                         p.car_half_width + p.thread_clear_cap + 0.2;
     for (const Point & pt : points_) {
       const double bx = pt.x + p.lidar_to_rear_axle;
       if (bx * bx + pt.y * pt.y <= reach * reach) near_.push_back(pt);
@@ -796,6 +824,9 @@ private:
           - p.thread_commit_weight * (std::abs(s1 - steer_) + 0.5 * std::abs(s2 - thread_steer2_)) /
               std::max(0.05, m);
         if (failed_side_ != 0.0 && t.end_y * failed_side_ > 0.05) score -= p.thread_failed_weight;
+        if (p.thread_lookahead > 0.0) {  // heading into a dead end?
+          score -= p.thread_deadend_weight * (1.0 - t.beyond / p.thread_lookahead);
+        }
         if (score > best_score) { best_score = score; best = t; }
       }
     }
@@ -834,7 +865,7 @@ private:
     for (int k = 1; k <= steps; ++k) {
       const double distance = std::min(k * step, p.thread_horizon);
       g = poseOn(path, distance);
-      const double margin = std::min(p.thread_margin, p.margin_spread * distance);
+      const double margin = std::min(threadMargin(), p.margin_spread * distance);
       for (const Point & pt : near_) {
         const double rx = pt.x - g.x;
         const double ry = pt.y - g.y;
@@ -855,7 +886,46 @@ private:
     t.free = p.thread_horizon;
     t.clearance = clearance;
     t.end_x = g.x; t.end_y = g.y; t.end_heading = std::atan2(g.s, g.c);
+    t.beyond = straightOn(g);
     return t;
+  }
+
+  // Dead-end check: from where a THREAD ghost ends, how far could it carry
+  // on straight before touching something (up to thread_lookahead m)? A
+  // pocket about as deep as the ghost's own drive looks open to the ghost;
+  // this is what shows the wall at the back of it.
+  double straightOn(const Pose & end) const
+  {
+    if (p.thread_lookahead <= 0.0) return 0.0;
+    const double step = std::max(0.05, 2.0 * p.thread_step);
+    const int steps = static_cast<int>(std::ceil(p.thread_lookahead / step));
+    const double rear = rearOverhang();
+    const double front = frontLength();
+    const double look = std::max(rear, front) + p.car_half_width + 0.05;
+    for (int k = 1; k <= steps; ++k) {
+      const double d = std::min(k * step, p.thread_lookahead);
+      const double gx = end.x + d * end.c;
+      const double gy = end.y + d * end.s;
+      for (const Point & pt : near_) {
+        const double rx = pt.x - gx;
+        const double ry = pt.y - gy;
+        if (std::abs(rx) > look || std::abs(ry) > look) continue;
+        const double bx = end.c * rx + end.s * ry;
+        if (bx < -rear || bx > front) continue;
+        if (std::abs(-end.s * rx + end.c * ry) <= p.car_half_width + threadMargin()) {
+          return (k - 1) * step;
+        }
+      }
+    }
+    return p.thread_lookahead;
+  }
+
+  // THREAD contact margin: thread_margin at thread_speed, wider when moving
+  // faster than that, because the car then follows its plan less exactly.
+  double threadMargin() const
+  {
+    return p.thread_margin +
+      std::max(0.0, p.thread_margin_per_speed) * std::max(0.0, last_speed_ - p.thread_speed);
   }
 
   double rearOverhang() const { return p.lidar_to_rear - p.lidar_to_rear_axle; }   // axle -> rear bumper
@@ -1063,6 +1133,12 @@ public:
     p.blocked_plans = static_cast<int>(declare_parameter<int>("blocked_plans", p.blocked_plans));
     // The simulator sends scans far faster than a real LiDAR; plan at this rate.
     plan_rate_hz_ = declare_parameter<double>("plan_rate_hz", 50.0);
+    // Optional: append every plan's time to this CSV file (for measuring).
+    const std::string timing_log = declare_parameter<std::string>("timing_log", "");
+    if (!timing_log.empty()) {
+      timing_file_ = std::fopen(timing_log.c_str(), "a");
+      if (timing_file_ && std::ftell(timing_file_) == 0) std::fprintf(timing_file_, "plan_ms,callback_ms,mode\n");
+    }
 
     param_cb_ = add_on_set_parameters_callback(
       std::bind(&ReactiveFollowGap::onParams, this, std::placeholders::_1));
@@ -1226,6 +1302,21 @@ private:
     const double plan_ms = std::chrono::duration<double, std::milli>(
       std::chrono::steady_clock::now() - plan_start).count();
     recordPlanTime(plan_ms);
+    // With timing_log: one row per plan, written when the callback ends
+    // (callback_ms adds publishing the command, markers and so on).
+    struct TimingRow
+    {
+      std::FILE * f;
+      std::chrono::steady_clock::time_point t0;
+      double plan_ms;
+      const char * mode;
+      ~TimingRow()
+      {
+        if (!f) return;
+        const double total = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
+        std::fprintf(f, "%.4f,%.4f,%s\n", plan_ms, total, mode);
+      }
+    } timing_row{timing_file_, plan_start, plan_ms, out.mode};
 
     ackermann_msgs::msg::AckermannDriveStamped command;
     command.header = scan.header;
@@ -1274,6 +1365,15 @@ private:
   }
 
   gap::Planner planner_;
+  std::FILE * timing_file_ = nullptr;   // timing_log, if set
+
+public:
+  ~ReactiveFollowGap() override
+  {
+    if (timing_file_) std::fclose(timing_file_);
+  }
+
+private:
   double plan_rate_hz_ = 50.0;
   rclcpp::Time last_plan_{0, 0, RCL_ROS_TIME};
   bool has_last_plan_ = false;
