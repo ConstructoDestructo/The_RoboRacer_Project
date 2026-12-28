@@ -15,14 +15,14 @@ find_package(ackermann_msgs REQUIRED)
 # further dependencies manually.
 # find_package(<dependency> REQUIRED)
 
-add_executable(auto_emergency_brake src/safety_node.cpp)
+add_executable(auto_emer_braking src/safety_node.cpp)
 
-ament_target_dependencies(auto_emergency_brake rclcpp)
-ament_target_dependencies(auto_emergency_brake sensor_msgs)
-ament_target_dependencies(auto_emergency_brake nav_msgs)
-ament_target_dependencies(auto_emergency_brake ackermann_msgs)
+ament_target_dependencies(auto_emer_braking rclcpp)
+ament_target_dependencies(auto_emer_braking sensor_msgs)
+ament_target_dependencies(auto_emer_braking nav_msgs)
+ament_target_dependencies(auto_emer_braking ackermann_msgs)
 
-install(TARGETS auto_emergency_brake DESTINATION lib/${PROJECT_NAME})
+install(TARGETS auto_emer_braking DESTINATION lib/${PROJECT_NAME})
 
 if(BUILD_TESTING)
   find_package(ament_lint_auto REQUIRED)
