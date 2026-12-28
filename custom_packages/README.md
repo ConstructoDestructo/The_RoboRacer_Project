@@ -101,7 +101,11 @@ After the package is added to the repository, the teammate builds and runs it in
 
 ```bash
 cd "$HOME/sim_ws"
-colcon build --packages-select wall_follow --symlink-install
+source /opt/ros/humble/setup.bash
+source "$HOME/sim_ws/.venv/bin/activate"
+"$HOME/sim_ws/.venv/bin/colcon" build \
+    --packages-select wall_follow \
+    --symlink-install
 source install/local_setup.bash
 ros2 run wall_follow wall_node
 ```
@@ -113,12 +117,78 @@ To build after adding or changing packages:
 ```bash
 cd "$HOME/sim_ws"
 source /opt/ros/humble/setup.bash
-colcon build --symlink-install
+source "$HOME/sim_ws/.venv/bin/activate"
+"$HOME/sim_ws/.venv/bin/colcon" build --symlink-install
 source install/local_setup.bash
 ```
 
 To build one package only:
 
 ```bash
-colcon build --packages-select YOUR_PACKAGE_NAME --symlink-install
+source /opt/ros/humble/setup.bash
+source "$HOME/sim_ws/.venv/bin/activate"
+"$HOME/sim_ws/.venv/bin/colcon" build \
+    --packages-select YOUR_PACKAGE_NAME \
+    --symlink-install
 ```
+## Testing another teammate's package
+
+If the package has already been merged into `Shared_CodeBase`, update that branch before testing:
+
+```bash
+cd /workspaces/The_RoboRacer_Project
+git switch Shared_CodeBase
+git pull --ff-only origin Shared_CodeBase
+./scripts/update_sim.sh
+```
+
+If the package is still on a teammate's personal branch, create a Codespace from that branch. This is the safest way to test it without changing your own branch.
+
+In an existing Codespace, you may switch to the teammate's branch only after stopping the simulator and confirming that the working tree is clean:
+
+```bash
+git status
+git fetch origin
+git switch TEAMMATE_BRANCH
+./scripts/update_sim.sh
+```
+
+After testing, return to the shared branch:
+
+```bash
+git switch Shared_CodeBase
+git pull --ff-only origin Shared_CodeBase
+./scripts/update_sim.sh
+```
+
+Run the simulator in one terminal and the package in another:
+
+```bash
+./launch_sim.sh
+```
+
+```bash
+source "$HOME/sim_ws_setup/setup_sim_env.sh"
+ros2 pkg list | grep PACKAGE_NAME
+ros2 pkg executables PACKAGE_NAME
+ros2 run PACKAGE_NAME EXECUTABLE_NAME
+```
+
+After a successful test, the teammate can create a pull request into `Shared_CodeBase`. Once it is merged, everyone can access the package by pulling the shared branch and running `./scripts/update_sim.sh`.
+
+## Changing the simulator map
+
+The shared map configuration is stored at:
+
+```text
+simulation/config/sim.yaml
+```
+
+Change the `map_path` value there, then commit and push the change. After it is merged into `Shared_CodeBase`, run:
+
+```bash
+./scripts/update_sim.sh
+./launch_sim.sh
+```
+
+For temporary map testing, edit the generated configuration instead and rebuild with the virtual-environment `colcon`. Do not run `./scripts/update_sim.sh` afterward, because it will restore the repository configuration.

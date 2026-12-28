@@ -36,7 +36,7 @@ Do not commit personal package work directly to `Shared_CodeBase`. You can creat
 
 The first setup can take several minutes. It creates the ROS workspace, installs the F1TENTH packages, installs dependencies, and builds the workspace.
 
-The Codespace image includes `nano`, Pillow, SciPy, and the ROS build tools. The setup also installs `colcon` inside the simulator's Python virtual environment so the generated Python ROS executables use the same environment as `f1tenth_gym`.
+The Codespace image includes `nano`, Pillow, SciPy, and the ROS build tools. The setup also installs `colcon` inside the simulator's Python virtual environment, pins the ROS-compatible `EmPy` version, and builds the Python ROS executables with the same environment as `f1tenth_gym`.
 
 ## 3. Ignore the startup warning
 
@@ -173,12 +173,66 @@ Each teammate should create their own branch from `Shared_CodeBase`, create thei
 
 If someone is only testing code and does not need to share changes yet, they can work in their own branch without creating a pull request.
 
+### Commit and push changes from the Codespace
+
+You can save your work to GitHub directly from the Codespace. Always confirm that you are on your personal branch before committing:
+
+```bash
+cd /workspaces/The_RoboRacer_Project
+git status
+git branch --show-current
+```
+
+The branch name should be your personal branch, such as `ricardo-controller` or `marcos-controller`. Do not commit personal work directly to `Shared_CodeBase`.
+
+Stage only the files you intentionally changed. For example, to commit one package:
+
+```bash
+git add custom_packages/YOUR_NAME/YOUR_PACKAGE/
+```
+
+Replace `YOUR_NAME` and `YOUR_PACKAGE` with the actual directory names. You can stage several specific paths if needed:
+
+```bash
+git add custom_packages/YOUR_NAME/YOUR_PACKAGE/ simulation/config/sim.yaml
+```
+
+Review what will be committed:
+
+```bash
+git status
+git diff --cached --stat
+```
+
+Create the commit:
+
+```bash
+git commit -m "Add or update YOUR package"
+```
+
+Push the branch to GitHub. Use this the first time you push a new branch:
+
+```bash
+git push -u origin YOUR_PERSONAL_BRANCH
+```
+
+Replace `YOUR_PERSONAL_BRANCH` with the actual branch name. For later commits on the same branch, use:
+
+```bash
+git push
+```
+
+After pushing, open GitHub and create a pull request from your personal branch into `Shared_CodeBase`. The pull request allows the team to review and test your changes before they become part of the shared simulator.
+
+Do not use `git add .` unless you have reviewed every changed and untracked file. It can include unrelated files, generated files, or temporary experiments.
+
 The Codespace links `custom_packages` into `$HOME/sim_ws/src/custom_packages` during setup. After adding a package, rebuild the workspace:
 
 ```bash
 cd "$HOME/sim_ws"
 source /opt/ros/humble/setup.bash
-colcon build --symlink-install
+source "$HOME/sim_ws/.venv/bin/activate"
+"$HOME/sim_ws/.venv/bin/colcon" build --symlink-install
 source install/local_setup.bash
 ```
 
@@ -200,21 +254,271 @@ ros2 run PACKAGE_NAME EXECUTABLE_NAME
 
 The simulator can remain running in the first terminal while each teammate runs a different controller in their own terminal.
 
-To test another teammate's package without changing it, build and run that package directly. To modify it independently, copy the complete package into your own directory and give it a unique package name in `package.xml`.
+### Test another teammate's package safely
+
+There are two situations:
+
+1. The package has already been merged into `Shared_CodeBase`.
+2. The package is still on the teammate's personal branch.
+
+The safest option for an unmerged package is to create a separate Codespace from the teammate's branch. This keeps your current branch and your own package unchanged.
+
+#### Test a package already merged into `Shared_CodeBase`
+
+Stop the simulator first if it is running by pressing `Ctrl+C`. Then run:
+
+```bash
+cd /workspaces/The_RoboRacer_Project
+git switch Shared_CodeBase
+git pull --ff-only origin Shared_CodeBase
+./scripts/update_sim.sh
+```
+
+The update script pulls the shared source, links `custom_packages` into the ROS workspace, installs missing dependencies, and rebuilds the workspace.
+
+Check that ROS can find the package:
+
+```bash
+source "$HOME/sim_ws_setup/setup_sim_env.sh"
+ros2 pkg list | grep <package-name>
+ros2 pkg executables <package-name>
+```
+
+Then start the simulator in one terminal:
+
+```bash
+./launch_sim.sh
+```
+
+Use a second terminal to run the teammate's node:
+
+```bash
+source "$HOME/sim_ws_setup/setup_sim_env.sh"
+ros2 run <package-name> <executable-name>
+```
+
+#### Test a package that has not been merged
+
+The recommended method is:
+
+1. Open the repository on GitHub.
+2. Select the teammate's personal branch.
+3. Choose **Code → Codespaces → Create codespace on `<teammate-branch>`**.
+4. Wait for the Codespace setup to finish.
+5. Run:
+
+   ```bash
+   cd /workspaces/The_RoboRacer_Project
+   ./scripts/update_sim.sh
+   ```
+
+6. Start the simulator with `./launch_sim.sh`.
+7. Run the teammate's executable from a second terminal.
+
+This tests the package exactly as it exists on the teammate's branch without switching your own branch.
+
+#### Test another branch in an existing Codespace
+
+Only use this method when the simulator is stopped and the working tree is clean:
+
+```bash
+cd /workspaces/The_RoboRacer_Project
+git status
+```
+
+If `git status` shows changed files, commit them or save them elsewhere before continuing. Then run:
+
+```bash
+git fetch origin
+git switch <teammate-branch-name>
+./scripts/update_sim.sh
+```
+
+After testing, return to the shared branch:
+
+```bash
+git switch Shared_CodeBase
+git pull --ff-only origin Shared_CodeBase
+./scripts/update_sim.sh
+```
+
+Do not use `git reset --hard` to clean up a branch. It can permanently delete uncommitted work.
+
+#### Test a package without switching your current branch
+
+Create a temporary branch from `Shared_CodeBase`:
+
+```bash
+git fetch origin
+git switch Shared_CodeBase
+git switch -c test-teammate-package
+```
+
+Copy only the teammate's package into the temporary branch:
+
+```bash
+git restore --source=origin/<teammate-branch-name> -- \
+    custom_packages/<teammate-name>/<package-name>
+```
+
+Build and test it:
+
+```bash
+./scripts/update_sim.sh
+./launch_sim.sh
+```
+
+When finished, stop the simulator and delete the temporary branch:
+
+```bash
+git switch Shared_CodeBase
+git branch -D test-teammate-package
+```
+
+Do not push the temporary branch unless you intentionally want to save it.
+
+#### After a successful test
+
+The teammate should create a pull request from their personal branch into `Shared_CodeBase`. After the pull request is reviewed and merged, update an existing Codespace with:
+
+```bash
+git switch Shared_CodeBase
+git pull --ff-only origin Shared_CodeBase
+./scripts/update_sim.sh
+```
+
+The package source is stored in the repository under `custom_packages/`. Generated build files are stored only inside the Codespace:
+
+```text
+$HOME/sim_ws/build/    # intermediate compilation files
+$HOME/sim_ws/install/  # installed ROS packages and executables
+$HOME/sim_ws/log/      # build and test logs
+```
+
+Never commit `build/`, `install/`, or `log/` to GitHub.
 
 For beginner-friendly instructions on copying a complete package with all of its folders, see [TEAM_PACKAGE_UPLOAD.md](TEAM_PACKAGE_UPLOAD.md).
 
-## 9. Update an existing Codespace
+## 9. Change the simulator map
 
-After new changes are pushed to the current branch, run this from the repository root:
+The repository-controlled simulator configuration is stored at:
+
+```text
+simulation/config/sim.yaml
+```
+
+The standard maps already included with the F1TENTH simulator include:
+
+```text
+maps/levine
+maps/Spielberg
+maps/blank
+maps/levine_blocked
+maps/levine_obs
+```
+
+To change the shared default map, edit the repository configuration:
+
+```bash
+nano simulation/config/sim.yaml
+```
+
+Change the `map_path` value, for example:
+
+```yaml
+map_path: 'maps/Spielberg'
+```
+
+Commit and publish the change, then rebuild:
+
+```bash
+git add simulation/config/sim.yaml
+git commit -m "Change simulator map"
+git push
+./scripts/update_sim.sh
+./launch_sim.sh
+```
+
+The update script copies the repository configuration into the generated ROS workspace before building it.
+
+For a temporary personal test, you may edit the generated file directly:
+
+```bash
+nano "$HOME/sim_ws/src/f1tenth_gym_ros/config/sim.yaml"
+```
+
+Then rebuild with the virtual-environment `colcon`:
+
+```bash
+cd "$HOME/sim_ws"
+source /opt/ros/humble/setup.bash
+source "$HOME/sim_ws/.venv/bin/activate"
+"$HOME/sim_ws/.venv/bin/colcon" build \
+    --packages-select f1tenth_gym_ros \
+    --symlink-install
+source install/local_setup.bash
+```
+
+Do not run `./scripts/update_sim.sh` after a temporary edit, because it will copy the repository configuration over it.
+
+## 10. Update an existing Codespace
+
+When new changes are merged into `Shared_CodeBase`, each teammate must update their own Codespace. Stop the simulator first:
+
+```text
+Ctrl+C
+```
+
+Then check for unsaved work:
+
+```bash
+cd /workspaces/The_RoboRacer_Project
+git status
+```
+
+Do not switch branches if `git status` shows uncommitted changes. Commit or save those changes first.
+
+### If using `Shared_CodeBase` directly
+
+```bash
+git fetch origin
+git switch Shared_CodeBase
+git pull --ff-only origin Shared_CodeBase
+```
+
+### If using a personal branch
+
+Keep the personal branch, but merge the newest shared changes into it:
+
+```bash
+git fetch origin
+git switch YOUR_PERSONAL_BRANCH
+git merge origin/Shared_CodeBase
+```
+
+Replace `YOUR_PERSONAL_BRANCH` with the actual branch name, such as `marcos-controller` or `ricardo-controller`.
+
+If Git reports a merge conflict, do not use `git reset --hard`. Stop and resolve the conflict before continuing.
+
+### Rebuild when needed
+
+If the update only changed Markdown documentation, no rebuild is required.
+
+If the update changed packages, setup scripts, simulator configuration, or maps, run:
 
 ```bash
 ./scripts/update_sim.sh
 ```
 
-The update script pulls the branch, links the custom packages, installs new ROS dependencies, and rebuilds the workspace. It uses `git pull --ff-only`, so local uncommitted changes are not overwritten.
+The update script links the custom packages, applies the repository simulator configuration, installs `f1tenth_gym` and the virtual-environment build tools, installs new ROS dependencies, and rebuilds the workspace with the virtual environment's `colcon`.
 
-## 10. Stop the simulator and Codespace
+After the update finishes, launch the simulator normally:
+
+```bash
+./launch_sim.sh
+```
+
+## 11. Stop the simulator and Codespace
 
 To stop the simulator, press:
 
