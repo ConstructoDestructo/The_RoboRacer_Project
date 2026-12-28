@@ -217,7 +217,7 @@ def main():
     ap.add_argument('--launch', default=None,
                     help='launch file whose PARAMS to use (default: <package>/launch/levine_obs_launch.py)')
     ap.add_argument('--label', default='')
-    ap.add_argument('--log', default=os.path.join(WS, 'src/AGP_src/gap_follow/scripts/lap_trials.jsonl'))
+    ap.add_argument('--log', default=os.path.join(WS, 'src/ricky/gap_follow/scripts/lap_trials.jsonl'))
     ap.add_argument('--show-node', action='store_true')
     ap.add_argument('--stop-on-fail', action='store_true')
     ap.add_argument('--trace', help='write each run\'s (t, x, y, v, steer, cmd_speed, yaw) samples to <this>_<run>.csv')
@@ -225,7 +225,7 @@ def main():
 
     pkg, exe = args.exe.split('/', 1)
     node_exe = os.path.join(WS, 'install', pkg, 'lib', pkg, exe)
-    launch = args.launch or os.path.join(WS, 'src/AGP_src', pkg, 'launch/levine_obs_launch.py')
+    launch = args.launch or os.path.join(WS, 'src/ricky', pkg, 'launch/levine_obs_launch.py')
     params = load_launch_params(launch)
     overrides = {}
     for o in args.overrides:
