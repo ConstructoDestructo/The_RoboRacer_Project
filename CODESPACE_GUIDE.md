@@ -61,41 +61,26 @@ From the repository root, run:
 
 Keep this terminal open while using the simulator. The command starts the ROS 2 bridge and publishes the simulator data through port `8765`.
 
-## 5. Connect Foxglove
+## 5. Open Foxglove
 
-1. Open the **Ports** panel in Codespaces.
-2. Find port `8765`, labeled **Foxglove WebSocket**.
-3. Copy its **Forwarded Address**.
-4. Open [Foxglove](https://app.foxglove.dev).
-5. Select **Open connection → Foxglove WebSocket**.
-6. Paste the forwarded address into the connection field.
-7. Change the address scheme from `https://` to `wss://`.
+Wait for **SIMULATOR READY** in the terminal, then hold `Ctrl` (`Cmd` on a Mac) and click the link under it. Foxglove opens in your browser, already connected to your simulator. Sign in with a free Foxglove account if it asks.
 
-For example:
+The link belongs to your Codespace, so use the one in your own terminal. While the port is public, anyone who has the link can see and control your simulator, so don't post it publicly.
 
-```text
-https://your-codespace-name-8765.app.github.dev/
-```
+### If the link does not connect
 
-becomes:
+1. Check that `./launch_sim.sh` is still running.
+2. Open the **Ports** panel, right-click port `8765`, and set **Port Visibility** to **Public**.
+3. Click the link again.
 
-```text
-wss://your-codespace-name-8765.app.github.dev/
-```
+To connect by hand, copy the port's **Forwarded Address**, change `https://` to `wss://`, and paste it into **Open connection → Foxglove WebSocket**. Do not use `ws://localhost:8765` in a Codespace.
 
-Do not use `ws://localhost:8765`. In a Codespace, `localhost` refers to the local computer rather than the remote simulator.
+## 6. Load the visualization layout (first time only)
 
-If Foxglove cannot connect, change port `8765` visibility from **Private** to **Public** or **Organization**, if that option is available. Each Codespace has its own forwarded address, so teammates must copy the address from their own Ports panel.
+The layout shows the map, the cars, and the simulator topics.
 
-## 6. Load the visualization layout
-
-After connecting Foxglove, import this layout from the repository:
-
-```text
-src/f1tenth_gym_ros/config/foxglove/gym_bridge_foxglove.json
-```
-
-The layout displays the map, robot models, transforms, and simulator topics.
+1. Open the [layout file](https://raw.githubusercontent.com/f1tenth/f1tenth_gym_ros/dev-humble/config/foxglove/gym_bridge_foxglove.json) and save it to your computer as a `.json` file.
+2. In Foxglove, open the **Layouts** menu and import that file.
 
 ## 7. Run additional ROS commands
 
