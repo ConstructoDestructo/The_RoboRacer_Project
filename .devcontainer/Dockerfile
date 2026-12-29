@@ -8,6 +8,7 @@ RUN apt-get update \
     && add-apt-repository -y universe \
     && apt-get update \
     && apt-get install -y --no-install-recommends \
+        bubblewrap \
         build-essential \
         git \
         nano \
