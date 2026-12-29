@@ -32,6 +32,9 @@ from nav_msgs.msg import Odometry
 from std_msgs.msg import Bool
 
 WS = os.path.expanduser('~/sim_ws')
+# Found from this file's real location, so any link name in sim_ws/src works
+SCRIPT_DIR = os.path.dirname(os.path.realpath(__file__))
+PACKAGES_DIR = os.path.dirname(os.path.dirname(SCRIPT_DIR))   # holds gap_follow, gap_fill, ...
 START = (-12.0, 0.0, 0.0)
 LINE_X = -12.0          # finish line: x = -12, crossed in +x ...
 LINE_HALF_WIDTH = 2.0   # ... with |y| below this (the bottom hallway)
@@ -43,6 +46,16 @@ def load_launch_params(path):
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return dict(mod.PARAMS)
+
+
+def default_launch(pkg):
+    # A package next to gap_follow: use its source launch file (latest edits).
+    # Anyone else's package: use the copy colcon installed.
+    rel = os.path.join('launch', 'levine_obs_launch.py')
+    source = os.path.join(PACKAGES_DIR, pkg, rel)
+    if os.path.isfile(source):
+        return source
+    return os.path.join(WS, 'install', pkg, 'share', pkg, rel)
 
 
 def parse_value(s):
@@ -217,7 +230,7 @@ def main():
     ap.add_argument('--launch', default=None,
                     help='launch file whose PARAMS to use (default: <package>/launch/levine_obs_launch.py)')
     ap.add_argument('--label', default='')
-    ap.add_argument('--log', default=os.path.join(WS, 'src/ricky/gap_follow/scripts/lap_trials.jsonl'))
+    ap.add_argument('--log', default=os.path.join(SCRIPT_DIR, 'lap_trials.jsonl'))
     ap.add_argument('--show-node', action='store_true')
     ap.add_argument('--stop-on-fail', action='store_true')
     ap.add_argument('--trace', help='write each run\'s (t, x, y, v, steer, cmd_speed, yaw) samples to <this>_<run>.csv')
@@ -225,7 +238,7 @@ def main():
 
     pkg, exe = args.exe.split('/', 1)
     node_exe = os.path.join(WS, 'install', pkg, 'lib', pkg, exe)
-    launch = args.launch or os.path.join(WS, 'src/ricky', pkg, 'launch/levine_obs_launch.py')
+    launch = args.launch or default_launch(pkg)
     params = load_launch_params(launch)
     overrides = {}
     for o in args.overrides:
