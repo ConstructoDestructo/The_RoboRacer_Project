@@ -53,13 +53,19 @@ Do not run the workspace setup again unless the setup actually failed or `$HOME/
 
 ## 4. Launch the simulator
 
-From the repository root, run:
+Each new terminal shows a menu of commands. Type one and press `Enter`:
 
-```bash
-./launch_sim.sh
-```
+| Command | What it does |
+| --- | --- |
+| `sim` | Starts the simulator and prints a Foxglove link |
+| `Ctrl+C` | Stops the simulator, in the terminal where it is running |
+| `codex` | Starts Codex, OpenAI's coding assistant |
+| `claude` | Starts Claude Code, Anthropic's coding assistant |
+| `menu` | Shows the list again |
 
-Keep this terminal open while using the simulator. The command starts the ROS 2 bridge and publishes the simulator data through port `8765`.
+Keep the simulator's terminal open while you use it. Sign in to Codex or Claude Code with your own account.
+
+`sim` runs `./launch_sim.sh` from the repository root, so you can still use that instead. The simulator publishes its data through port `8765`.
 
 ## 5. Open Foxglove
 
