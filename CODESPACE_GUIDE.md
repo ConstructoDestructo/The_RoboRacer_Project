@@ -57,7 +57,8 @@ Each new terminal shows a menu of commands. Type one and press `Enter`:
 
 | Command | What it does |
 | --- | --- |
-| `sim` | Starts the simulator and prints a Foxglove link |
+| `sim` | Starts the simulator and opens Foxglove in your browser |
+| `foxglove` | Opens Foxglove again, if you closed it or it did not open |
 | `Ctrl+C` | Stops the simulator, in the terminal where it is running |
 | `codex` | Starts Codex, OpenAI's coding assistant |
 | `claude` | Starts Claude Code, Anthropic's coding assistant |
@@ -69,7 +70,9 @@ Keep the simulator's terminal open while you use it. Sign in to Codex or Claude 
 
 ## 5. Open Foxglove
 
-Wait for **SIMULATOR READY** in the terminal, then hold `Ctrl` (`Cmd` on a Mac) and click the link under it. Foxglove opens in your browser, already connected to your simulator. Sign in with a free Foxglove account if it asks.
+Foxglove opens in your browser by itself once the simulator is ready, already connected. If VS Code asks to open the website, choose **Open**. To skip that question next time, choose **Configure Trusted Domains** and trust `https://app.foxglove.dev`. Sign in with a free Foxglove account if it asks.
+
+If nothing opens, type `foxglove` in a second terminal, or hold `Ctrl` (`Cmd` on a Mac) and click the link under **SIMULATOR READY**. Your browser may also be blocking the pop-up.
 
 The link belongs to your Codespace, so use the one in your own terminal. While the port is public, anyone who has the link can see and control your simulator, so don't post it publicly.
 
