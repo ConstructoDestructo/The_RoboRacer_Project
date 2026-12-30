@@ -25,6 +25,15 @@ if [ -f "$HOME/.bashrc" ]; then
         "$HOME/.bashrc"
 fi
 
+# Install Codex. Claude Code is installed by the feature in devcontainer.json.
+# A failure here must not stop the simulator setup.
+if npm install -g @openai/codex; then
+    echo "Codex installed."
+else
+    echo "Codex did not install. The simulator setup will continue." >&2
+    echo "Try again later with: npm install -g @openai/codex" >&2
+fi
+
 bash "$REPO_ROOT/scripts/link_custom_packages.sh"
 
 "$SCRIPT_DESTINATION/setup_sim_ws.sh"
@@ -32,3 +41,4 @@ bash "$REPO_ROOT/scripts/link_custom_packages.sh"
 echo
 echo "Codespace setup complete."
 echo "Run ./launch_sim.sh to start the simulator."
+echo "Run codex or claude to start an AI coding assistant. Sign in with your own account."
