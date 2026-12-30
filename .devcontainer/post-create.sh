@@ -25,6 +25,11 @@ if [ -f "$HOME/.bashrc" ]; then
         "$HOME/.bashrc"
 fi
 
+# Show the command menu in new terminals and add the "sim" command.
+MENU_LINE="[ -f \"$REPO_ROOT/scripts/codespace_menu.sh\" ] && . \"$REPO_ROOT/scripts/codespace_menu.sh\""
+touch "$HOME/.bashrc"
+grep -qxF "$MENU_LINE" "$HOME/.bashrc" || printf '\n# RoboRacer command menu\n%s\n' "$MENU_LINE" >> "$HOME/.bashrc"
+
 # Install Codex. Claude Code is installed by the feature in devcontainer.json.
 # A failure here must not stop the simulator setup.
 if npm install -g @openai/codex; then
@@ -40,5 +45,4 @@ bash "$REPO_ROOT/scripts/link_custom_packages.sh"
 
 echo
 echo "Codespace setup complete."
-echo "Run ./launch_sim.sh to start the simulator."
-echo "Run codex or claude to start an AI coding assistant. Sign in with your own account."
+echo "Open a new terminal to see the command menu, or type sim to start the simulator there."
