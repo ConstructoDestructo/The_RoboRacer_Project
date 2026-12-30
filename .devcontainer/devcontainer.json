@@ -1,14 +1,6 @@
 {
     "name": "F1TENTH ROS 2 Humble Simulator",
-    "build": {
-        "dockerfile": "Dockerfile",
-        "context": ".."
-    },
-    "features": {
-        "ghcr.io/devcontainers/features/github-cli:1": {},
-        "ghcr.io/devcontainers/features/node:1": {},
-        "ghcr.io/anthropics/devcontainer-features/claude-code:1.0": {}
-    },
+    "image": "ghcr.io/constructodestructo/roboracer-codespace:latest",
     "remoteUser": "root",
     "forwardPorts": [8765],
     "portsAttributes": {

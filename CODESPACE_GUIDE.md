@@ -395,7 +395,7 @@ For beginner-friendly instructions on copying a complete package with all of its
 
 ## 9. Change the simulator map
 
-The repository-controlled simulator configuration is stored at:
+New Codespaces use the team configuration in this repository, so everyone starts on the same map. It is stored at:
 
 ```text
 simulation/config/sim.yaml

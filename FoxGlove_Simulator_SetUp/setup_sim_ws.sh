@@ -33,6 +33,10 @@ source "$WORKSPACE/.venv/bin/activate"
 
 python3 -m pip install --upgrade pip
 
+# Replace the old setuptools cleanly. The next step uses --ignore-installed,
+# which would otherwise mix two versions together and can break the build.
+python3 -m pip install --upgrade "setuptools<80"
+
 # Install colcon inside the virtual environment.
 python3 -m pip install \
     --ignore-installed \
