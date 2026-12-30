@@ -12,13 +12,24 @@ on:
       - .github/workflows/codespace-image.yml
       - FoxGlove_Simulator_SetUp/setup_sim_ws.sh
       - custom_packages/**/package.xml
+  # Pull requests build and check the image, but never publish it.
+  pull_request:
+    branches: [Shared_CodeBase]
+    paths:
+      - .devcontainer/**
+      - .github/codespace-image/**
+      - .github/workflows/codespace-image.yml
+      - FoxGlove_Simulator_SetUp/**
+      - scripts/**
+      - simulation/**
+      - launch_sim.sh
 
 permissions:
   contents: read
   packages: write
 
 concurrency:
-  group: codespace-image
+  group: codespace-image-${{ github.ref }}
   cancel-in-progress: true
 
 env:
@@ -41,6 +52,7 @@ jobs:
           runCmd: bash .github/codespace-image/check.sh
 
       - name: Publish the image
+        if: github.event_name == 'push'
         env:
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
           ACTOR: ${{ github.actor }}

@@ -48,6 +48,11 @@ else
     "$SCRIPT_DESTINATION/setup_sim_ws.sh"
 fi
 
+# Use the team's map and settings instead of the simulator's own.
+if ! bash "$REPO_ROOT/scripts/apply_sim_config.sh"; then
+    echo "Could not apply simulation/config/sim.yaml. The simulator will use its own settings." >&2
+fi
+
 echo
 echo "Codespace setup complete."
 echo "Open a new terminal to see the command menu, or type sim to start the simulator there."
