@@ -1,5 +1,5 @@
 # Loaded by ~/.bashrc in Codespaces (added by .devcontainer/post-create.sh).
-# Adds the commands "sim" and "menu", and shows the menu in each new terminal.
+# Adds the commands "sim", "foxglove" and "menu", and shows the menu in each new terminal.
 
 ROBORACER_REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
@@ -8,8 +8,8 @@ menu() {
 
   ROBORACER CODESPACE: type a command and press Enter
 
-    sim        Start the simulator. Wait for the link, then click it
-               to watch in Foxglove (Ctrl+click, or Cmd+click on a Mac)
+    sim        Start the simulator and open Foxglove to watch it
+    foxglove   Open Foxglove again, if you closed it or it did not open
     Ctrl+C     Stop the simulator. Press it in the simulator's terminal
     codex      Start Codex, OpenAI's coding assistant
     claude     Start Claude Code, Anthropic's coding assistant
@@ -29,10 +29,14 @@ sim() {
     fi
     if pgrep -f gym_bridge_launch.py >/dev/null 2>&1; then
         echo "The simulator is already running in another terminal."
-        echo "Use the link there, or press Ctrl+C there to stop it."
+        echo "Type foxglove to open it in your browser, or press Ctrl+C there to stop it."
         return 1
     fi
     "${ROBORACER_REPO}/launch_sim.sh"
+}
+
+foxglove() {
+    bash "${ROBORACER_REPO}/scripts/foxglove_link.sh" --now
 }
 
 # Only show the menu to a person, not to scripts or coding assistants
