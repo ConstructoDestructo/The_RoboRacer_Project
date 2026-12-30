@@ -1,0 +1,47 @@
+# Builds the image that team Codespaces start from, checks it, and publishes it.
+# Runs when the setup changes. To update the tools without changing anything,
+# open the last run in the Actions tab and choose "Re-run all jobs".
+name: Codespace image
+
+on:
+  push:
+    branches: [Shared_CodeBase, prebuilt-image]
+    paths:
+      - .devcontainer/Dockerfile
+      - .github/codespace-image/**
+      - .github/workflows/codespace-image.yml
+      - FoxGlove_Simulator_SetUp/setup_sim_ws.sh
+      - custom_packages/**/package.xml
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: codespace-image
+  cancel-in-progress: true
+
+env:
+  IMAGE: ghcr.io/constructodestructo/roboracer-codespace
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build and check the image
+        uses: devcontainers/ci@v0.3
+        with:
+          configFile: .github/codespace-image/devcontainer.json
+          imageName: ${{ env.IMAGE }}
+          imageTag: latest
+          push: never
+          runCmd: bash .github/codespace-image/check.sh
+
+      - name: Publish the image
+        run: |
+          docker images "$IMAGE"
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          docker push "$IMAGE:latest"

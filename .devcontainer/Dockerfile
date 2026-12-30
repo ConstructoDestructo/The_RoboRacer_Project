@@ -23,4 +23,18 @@ RUN apt-get update \
 RUN rosdep init 2>/dev/null || true \
     && rosdep update
 
+# Download and build the simulator now, so a new Codespace doesn't have to.
+# Team packages are not built here. They come from each person's own branch, so
+# only the ROS packages they depend on are installed.
+COPY FoxGlove_Simulator_SetUp/setup_sim_ws.sh /tmp/setup/setup_sim_ws.sh
+COPY custom_packages /tmp/setup/custom_packages
+RUN bash -c 'set -e \
+    && bash /tmp/setup/setup_sim_ws.sh \
+    && source /opt/ros/humble/setup.bash \
+    && cd "$HOME/sim_ws" \
+    && rosdep install --from-paths src /tmp/setup/custom_packages --ignore-src \
+        --rosdistro humble --skip-keys python3-scipy -y \
+    && touch .prebuilt \
+    && rm -rf /tmp/setup "$HOME/.cache/pip" /var/lib/apt/lists/*'
+
 WORKDIR /workspaces/The_RoboRacer_Project

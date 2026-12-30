@@ -41,7 +41,12 @@ fi
 
 bash "$REPO_ROOT/scripts/link_custom_packages.sh"
 
-"$SCRIPT_DESTINATION/setup_sim_ws.sh"
+if [ -f "$HOME/sim_ws/.prebuilt" ]; then
+    # The simulator is already built into the image. Build only team packages.
+    bash "$REPO_ROOT/scripts/build_custom_packages.sh"
+else
+    "$SCRIPT_DESTINATION/setup_sim_ws.sh"
+fi
 
 echo
 echo "Codespace setup complete."
