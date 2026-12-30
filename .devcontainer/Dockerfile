@@ -1,3 +1,6 @@
+# Codespaces don't build this file. They download the finished image, which
+# GitHub rebuilds when this file changes on Shared_CodeBase.
+# See .github/workflows/codespace-image.yml.
 FROM ros:humble-ros-base-jammy
 
 ENV DEBIAN_FRONTEND=noninteractive

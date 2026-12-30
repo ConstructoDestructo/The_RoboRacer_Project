@@ -5,7 +5,7 @@ name: Codespace image
 
 on:
   push:
-    branches: [Shared_CodeBase, prebuilt-image]
+    branches: [Shared_CodeBase]
     paths:
       - .devcontainer/Dockerfile
       - .github/codespace-image/**
