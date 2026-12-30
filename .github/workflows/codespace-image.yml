@@ -41,7 +41,16 @@ jobs:
           runCmd: bash .github/codespace-image/check.sh
 
       - name: Publish the image
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ACTOR: ${{ github.actor }}
         run: |
           docker images "$IMAGE"
-          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
-          docker push "$IMAGE:latest"
+          # GitHub can refuse the first push of a new package, so try again.
+          for attempt in 1 2 3 4; do
+              echo "$TOKEN" | docker login ghcr.io -u "$ACTOR" --password-stdin
+              if docker push "$IMAGE:latest"; then exit 0; fi
+              echo "Push attempt $attempt was refused. Trying again in 20 seconds."
+              sleep 20
+          done
+          exit 1
